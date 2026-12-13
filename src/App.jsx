@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { TrendingUp, RefreshCw, ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import { TrendingUp, RefreshCw, ArrowUpRight, ArrowDownRight, ArrowUpDown, Calculator } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 
 export default function App() {
@@ -7,6 +7,29 @@ export default function App() {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [timeframe, setTimeframe] = useState('7D');
+  const [direction, setDirection] = useState('USD_CRC');
+  const [amount, setAmount] = useState('100');
+
+  // USD → CRC uses the Compra (buy) rate; CRC → USD uses the Venta (sell) rate
+  const isUsdToCrc = direction === 'USD_CRC';
+  const appliedRate = parseFloat(isUsdToCrc ? rates.buy : rates.sell) || 0;
+  const numericAmount = parseFloat(amount.replace(/,/g, ''));
+  const converted = !isNaN(numericAmount) && appliedRate
+    ? (isUsdToCrc ? numericAmount * appliedRate : numericAmount / appliedRate)
+    : null;
+  const fromCurrency = isUsdToCrc ? { code: 'USD', symbol: '$', flag: 'us' } : { code: 'CRC', symbol: '₡', flag: 'cr' };
+  const toCurrency = isUsdToCrc ? { code: 'CRC', symbol: '₡', flag: 'cr' } : { code: 'USD', symbol: '$', flag: 'us' };
+  const formatMoney = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const handleAmountChange = (e) => {
+    const v = e.target.value;
+    if (/^[0-9,]*\.?[0-9]*$/.test(v)) setAmount(v);
+  };
+
+  const swapDirection = () => {
+    if (converted !== null) setAmount(converted.toFixed(2));
+    setDirection(isUsdToCrc ? 'CRC_USD' : 'USD_CRC');
+  };
 
   const fetchRates = async () => {
     setLoading(true);
@@ -132,6 +155,62 @@ export default function App() {
               <ArrowUpRight size={14} /> +0.08%
             </span>
           </div>
+        </div>
+
+        {/* Currency Converter */}
+        <div style={styles.converter}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
+            <Calculator size={18} color="#00F2FE" />
+            <span style={{ fontWeight: '600', fontSize: '14px', color: '#E2E8F0' }}>Converter</span>
+          </div>
+
+          <label htmlFor="convert-amount" style={styles.label}>Amount</label>
+          <div style={styles.inputRow}>
+            <span style={styles.inputSymbol}>{fromCurrency.symbol}</span>
+            <input
+              id="convert-amount"
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              value={amount}
+              onChange={handleAmountChange}
+              placeholder="0.00"
+              style={styles.input}
+            />
+            <span style={styles.currencyTag}>
+              <img src={`https://flagcdn.com/w40/${fromCurrency.flag}.png`} alt="" style={styles.smallFlag} />
+              {fromCurrency.code}
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'center', margin: '10px 0' }}>
+            <button
+              type="button"
+              onClick={swapDirection}
+              style={styles.swapBtn}
+              aria-label={`Switch to ${toCurrency.code} to ${fromCurrency.code}`}
+              title="Swap currencies"
+            >
+              <ArrowUpDown size={16} />
+              {fromCurrency.code} → {toCurrency.code}
+            </button>
+          </div>
+
+          <span style={styles.label}>Converted</span>
+          <div style={{ ...styles.inputRow, background: 'rgba(0, 242, 254, 0.06)', borderColor: 'rgba(0, 242, 254, 0.25)' }} aria-live="polite">
+            <span style={styles.inputSymbol}>{toCurrency.symbol}</span>
+            <span style={{ ...styles.input, color: '#00F2FE' }}>
+              {converted !== null ? formatMoney(converted) : '—'}
+            </span>
+            <span style={styles.currencyTag}>
+              <img src={`https://flagcdn.com/w40/${toCurrency.flag}.png`} alt="" style={styles.smallFlag} />
+              {toCurrency.code}
+            </span>
+          </div>
+
+          <p style={styles.rateNote}>
+            Using the {isUsdToCrc ? 'Compra (buy)' : 'Venta (sell)'} rate of ₡{appliedRate ? appliedRate.toFixed(2) : '—'} per $1
+          </p>
         </div>
 
         {/* Chart Header Controls */}
@@ -260,6 +339,66 @@ const styles = {
   currencySymbol: { fontSize: '18px', color: '#00F2FE', fontWeight: '700' },
   value: { fontSize: '24px', fontWeight: '800', color: '#FFFFFF' },
   badge: { fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '2px', fontWeight: '600' },
+  converter: {
+    background: 'rgba(30, 41, 59, 0.6)',
+    border: '1px solid rgba(255,255,255,0.08)',
+    borderRadius: '16px',
+    padding: '16px',
+    marginBottom: '24px'
+  },
+  inputRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    marginTop: '6px',
+    background: 'rgba(15, 23, 42, 0.9)',
+    border: '1px solid rgba(255,255,255,0.12)',
+    borderRadius: '12px',
+    padding: '10px 12px'
+  },
+  inputSymbol: { fontSize: '18px', color: '#00F2FE', fontWeight: '700' },
+  input: {
+    flex: 1,
+    minWidth: 0,
+    background: 'transparent',
+    border: 'none',
+    outline: 'none',
+    color: '#FFFFFF',
+    fontSize: '20px',
+    fontWeight: '700',
+    fontFamily: 'inherit',
+    padding: 0,
+    textAlign: 'left',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap'
+  },
+  currencyTag: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    fontSize: '12px',
+    fontWeight: '700',
+    color: '#E2E8F0',
+    background: 'rgba(255,255,255,0.06)',
+    borderRadius: '8px',
+    padding: '4px 8px'
+  },
+  smallFlag: { width: '16px', height: 'auto', borderRadius: '2px' },
+  swapBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    background: 'rgba(0, 242, 254, 0.1)',
+    border: '1px solid rgba(0, 242, 254, 0.35)',
+    color: '#00F2FE',
+    borderRadius: '999px',
+    padding: '6px 14px',
+    fontSize: '12px',
+    fontWeight: '700',
+    cursor: 'pointer'
+  },
+  rateNote: { fontSize: '11px', color: '#94A3B8', margin: '10px 0 0', textAlign: 'center' },
   chartHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' },
   tabs: { display: 'flex', gap: '4px', background: 'rgba(15, 23, 42, 0.9)', padding: '4px', borderRadius: '10px' },
   tab: {
